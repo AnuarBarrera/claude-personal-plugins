@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# agent-quota — verifica si un ejecutor externo tiene cuota disponible ANTES de despachar.
+#
+# Uso: agent-quota [--executor agy|gemini|codex] [--timeout 60]
+#
+# Método: canary probe — un prompt trivial en modo headless. Costo despreciable,
+# detecta cuota agotada, auth caída y cuelgues (agy devuelve exit 0 incluso en
+# timeout de print mode, así que el texto de salida es la única señal fiable).
+#
+# Salida (stdout) y exit code:
+#   QUOTA_OK       (0)  — responde; adjunta plan detectado si es agy
+#   NO_QUOTA       (4)  — respuesta con error de cuota/rate limit (429, RESOURCE_EXHAUSTED)
+#   NOT_RESPONDING (5)  — sin respuesta dentro del timeout (colgado o sin cuota)
+#   AUTH_ERROR     (6)  — sesión expirada, requiere login manual
+
+set -uo pipefail
+
+EXECUTOR="agy"
+TIMEOUT=60
+AGY_BIN="${AGY_BIN:-$HOME/.local/bin/agy}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --executor) EXECUTOR="$2"; shift 2 ;;
+    --timeout)  TIMEOUT="$2"; shift 2 ;;
+    -h|--help)  grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "ERROR: flag desconocido: $1" >&2; exit 5 ;;
+  esac
+done
+
+CANARY="Responde únicamente con la palabra: PONG"
+case "$EXECUTOR" in
+  agy)    OUT=$(timeout "$TIMEOUT" "$AGY_BIN" --print-timeout "${TIMEOUT}s" -p "$CANARY" 2>&1) ;;
+  gemini) OUT=$(timeout "$TIMEOUT" gemini -p "$CANARY" 2>&1) ;;
+  codex)  OUT=$(timeout "$TIMEOUT" codex exec "$CANARY" 2>&1) ;;
+  *) echo "ERROR: executor desconocido: $EXECUTOR" >&2; exit 5 ;;
+esac
+RC=$?
+
+if grep -qi "PONG" <<<"$OUT"; then
+  PLAN=""
+  if [[ "$EXECUTOR" == "agy" ]] && command -v tmux >/dev/null; then
+    # El plan/créditos solo son visibles en el TUI: captura efímera sin enviar prompts
+    tmux kill-session -t agyquota 2>/dev/null
+    if tmux new-session -d -s agyquota -x 200 -y 50 "$AGY_BIN" 2>/dev/null; then
+      sleep 6
+      PLAN=$(tmux capture-pane -t agyquota -p 2>/dev/null | grep -oP '\(\K[^)]*Quota[^)]*' | head -1)
+      tmux kill-session -t agyquota 2>/dev/null
+    fi
+  fi
+  echo "QUOTA_OK${PLAN:+ plan=$PLAN}"
+  exit 0
+fi
+
+if grep -qiE "quota|rate.?limit|resource.?exhausted|429|too many requests" <<<"$OUT"; then
+  echo "NO_QUOTA — $(tail -2 <<<"$OUT" | tr '\n' ' ')"
+  exit 4
+fi
+
+if grep -qiE "auth|login|unauthorized|401|credential|sign.?in" <<<"$OUT"; then
+  echo "AUTH_ERROR — ejecuta login manual del CLI. Detalle: $(tail -2 <<<"$OUT" | tr '\n' ' ')"
+  exit 6
+fi
+
+echo "NOT_RESPONDING rc=$RC — $(tail -2 <<<"$OUT" | tr '\n' ' ')"
+exit 5

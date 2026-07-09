@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "anuarbarrera-plugins",
+  "description": "Marketplace personal de AnuarBarrera para skills/plugins propios de Claude Code",
+  "owner": {
+    "name": "AnuarBarrera"
+  },
+  "plugins": [
+    {
+      "name": "delegating-to-external-agents",
+      "source": "./plugins/delegating-to-external-agents",
+      "description": "Delega implementadores a agentes CLI externos (Antigravity agy, Gemini CLI, Codex) para conservar cuota de Claude Code",
+      "category": "productivity"
+    }
+  ]
+}

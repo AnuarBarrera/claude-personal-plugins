@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# agent-dispatch — despacha un task-brief a un agente CLI externo (antigravity/gemini/codex)
+# para ejecutarlo en modo headless sin consumir cuota de Claude Code.
+#
+# Uso:
+#   agent-dispatch --brief RUTA/task-brief.md --dir RUTA/workdir \
+#                  [--executor agy|gemini|codex] [--model "NOMBRE"] \
+#                  [--report RUTA/task-report.md] [--timeout 30m]
+#
+# Contrato:
+#   - El brief DEBE pedir al agente escribir su reporte en el archivo de reporte
+#     (por defecto: <dir>/task-report.md) con primera línea "STATUS: DONE|DONE_WITH_CONCERNS|BLOCKED".
+#   - Salida de este script: imprime la ruta del reporte y termina con exit code:
+#       0 = el agente terminó y existe reporte con STATUS
+#       2 = el agente corrió pero no dejó reporte válido (tratar como BLOCKED)
+#       3 = fallo del CLI (rate limit, auth, timeout) → hacer fallback a subagente Claude
+#       4/5/6 = preflight de cuota falló (NO_QUOTA/NOT_RESPONDING/AUTH_ERROR) →
+#               NO se despachó nada; fallback inmediato. Saltar con --no-check.
+#
+# Modelos agy disponibles: ejecutar `agy models`. El flag --model acepta el nombre tal cual,
+# ej: "Gemini 3.5 Flash (Medium)", "Gemini 3.1 Pro (High)", "Claude Sonnet 4.6 (Thinking)".
+
+set -uo pipefail
+
+EXECUTOR="agy"
+MODEL=""
+BRIEF=""
+WORKDIR=""
+REPORT=""
+TIMEOUT="30m"
+CHECK=1
+AGY_BIN="${AGY_BIN:-$HOME/.local/bin/agy}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --brief)    BRIEF="$2"; shift 2 ;;
+    --dir)      WORKDIR="$2"; shift 2 ;;
+    --executor) EXECUTOR="$2"; shift 2 ;;
+    --model)    MODEL="$2"; shift 2 ;;
+    --report)   REPORT="$2"; shift 2 ;;
+    --timeout)  TIMEOUT="$2"; shift 2 ;;
+    --no-check) CHECK=0; shift ;;
+    -h|--help)  grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "ERROR: flag desconocido: $1" >&2; exit 3 ;;
+  esac
+done
+
+[[ -f "$BRIEF" ]]   || { echo "ERROR: brief no existe: $BRIEF" >&2; exit 3; }
+[[ -d "$WORKDIR" ]] || { echo "ERROR: workdir no existe: $WORKDIR" >&2; exit 3; }
+BRIEF="$(realpath "$BRIEF")"
+WORKDIR="$(realpath "$WORKDIR")"
+[[ -n "$REPORT" ]] || REPORT="$WORKDIR/task-report.md"
+
+LOG="$REPORT.dispatch.log"
+rm -f "$REPORT"
+
+if [[ $CHECK -eq 1 ]]; then
+  QOUT=$("$SCRIPT_DIR/agent-quota" --executor "$EXECUTOR") || {
+    QRC=$?
+    echo "PREFLIGHT_FAILED executor=$EXECUTOR: $QOUT" >&2
+    exit $QRC
+  }
+fi
+
+PROMPT="Lee el archivo '$BRIEF' y ejecuta la tarea completa que describe. \
+Trabaja únicamente dentro de '$WORKDIR'. \
+Al terminar escribe tu reporte en '$REPORT' con primera línea 'STATUS: DONE', 'STATUS: DONE_WITH_CONCERNS' o 'STATUS: BLOCKED', \
+seguida de: archivos creados/modificados, tests ejecutados con su salida resumida, y concerns. \
+Si no puedes completar la tarea, escribe igualmente el reporte con STATUS: BLOCKED y el motivo."
+
+cd "$WORKDIR" || exit 3
+
+case "$EXECUTOR" in
+  agy)
+    # --new-project es OBLIGATORIO: sin él, en modo print agy no ejecuta herramientas
+    # (responde alucinando que terminó, o se cuelga hasta el print-timeout).
+    CMD=("$AGY_BIN" --new-project --dangerously-skip-permissions --print-timeout "$TIMEOUT")
+    [[ -n "$MODEL" ]] && CMD+=(--model "$MODEL")
+    CMD+=(-p "$PROMPT")
+    ;;
+  gemini)
+    CMD=(gemini --yolo -p "$PROMPT")
+    [[ -n "$MODEL" ]] && CMD=(gemini --yolo -m "$MODEL" -p "$PROMPT")
+    ;;
+  codex)
+    CMD=(codex exec --dangerously-bypass-approvals-and-sandbox "$PROMPT")
+    [[ -n "$MODEL" ]] && CMD=(codex exec --dangerously-bypass-approvals-and-sandbox -m "$MODEL" "$PROMPT")
+    ;;
+  *) echo "ERROR: executor desconocido: $EXECUTOR (usa agy|gemini|codex)" >&2; exit 3 ;;
+esac
+
+"${CMD[@]}" >"$LOG" 2>&1
+RC=$?
+
+if [[ $RC -ne 0 ]]; then
+  echo "DISPATCH_FAILED executor=$EXECUTOR rc=$RC — ver log: $LOG" >&2
+  tail -5 "$LOG" >&2
+  exit 3
+fi
+
+if [[ -f "$REPORT" ]] && head -3 "$REPORT" | grep -q "STATUS:"; then
+  echo "$REPORT"
+  exit 0
+fi
+
+echo "NO_REPORT executor=$EXECUTOR — el agente corrió pero no dejó reporte válido en $REPORT. Log: $LOG" >&2
+exit 2
