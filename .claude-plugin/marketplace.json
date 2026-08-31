@@ -11,6 +11,12 @@
       "source": "./plugins/delegating-to-external-agents",
       "description": "Delega implementadores a agentes CLI externos (Antigravity agy, Gemini CLI, Codex) para conservar cuota de Claude Code",
       "category": "productivity"
+    },
+    {
+      "name": "universal-commands",
+      "source": "./plugins/universal-commands",
+      "description": "Comandos personales (generate-client, blog) como skills invocables manualmente, fuente unica para todos los proyectos",
+      "category": "productivity"
     }
   ]
 }
