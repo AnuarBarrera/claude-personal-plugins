@@ -7,7 +7,7 @@ CONFIG_FILE="$HOME/.codex/config.toml"
 mkdir -p "$(dirname "$CONFIG_FILE")"
 touch "$CONFIG_FILE"
 
-if grep -q '^\[mcp_servers.context7\]' "$CONFIG_FILE"; then
+if grep -q '^\[mcp_servers\.context7\]' "$CONFIG_FILE"; then
   echo "context7 ya esta configurado en $CONFIG_FILE, nada que hacer"
   exit 0
 fi
