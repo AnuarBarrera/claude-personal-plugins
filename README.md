@@ -7,11 +7,11 @@ que sigan disponibles en cualquier servidor donde instale Claude Code.
 
 ```bash
 claude plugin marketplace add AnuarBarrera/claude-personal-plugins
-claude plugin install delegating-to-external-agents@anuarbarrera-plugins
+claude plugin install external-agent-dispatch@anuarbarrera-plugins
 ```
 
 ## Plugins
 
-- **delegating-to-external-agents**: despacha implementadores a agentes CLI
-  externos (Antigravity `agy`, Gemini CLI, Codex) para conservar cuota de
-  Claude Code.
+- **external-agent-dispatch**: despacha implementadores a agentes CLI
+  externos (Antigravity `agy`, Gemini CLI, Codex, Claude) desde el harness
+  activo, para conservar la cuota del director.

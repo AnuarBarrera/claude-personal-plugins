@@ -1,0 +1,7 @@
+{
+  "name": "external-agent-dispatch",
+  "description": "Despacha implementadores a agentes CLI externos (Antigravity agy, Gemini CLI, Codex, Claude) desde el harness activo, para conservar la cuota del director",
+  "author": {
+    "name": "AnuarBarrera"
+  }
+}

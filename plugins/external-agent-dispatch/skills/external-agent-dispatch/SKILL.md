@@ -1,5 +1,5 @@
 ---
-name: delegating-to-external-agents
+name: external-agent-dispatch
 description: Use when about to dispatch an implementer subagent, run parallel independent coding tasks, or execute a plan (superpowers workflows), and Claude Code quota should be conserved — offers a third executor besides subagent/inline, delegating to external CLI agents (Antigravity agy, Gemini CLI, Codex) in headless mode. Triggers - dispatch, subagente, implementer, parallel tasks, cuota, quota, rate limit.
 ---
 
