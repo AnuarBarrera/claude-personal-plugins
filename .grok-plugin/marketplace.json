@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "grok-superpowers",
-      "description": "Puente hacia Claude Code: skills de proceso de superpowers, MCP context7, revisión final con Claude Opus, y memoria de repos de Claude Code inyectada en solo lectura",
+      "description": "Puente hacia Claude Code: skills de proceso de superpowers, universal-commands, external-agent-dispatch, MCP context7, revisión final con Claude Opus, y memoria de repos de Claude Code inyectada en solo lectura",
       "source": {
         "type": "local",
         "path": "./plugins/grok-superpowers"

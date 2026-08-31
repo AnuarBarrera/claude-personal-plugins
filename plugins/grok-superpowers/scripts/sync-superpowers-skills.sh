@@ -1,7 +1,12 @@
 #!/bin/sh
-# Symlinkea los skills de proceso de superpowers (instalados para Claude Code)
-# hacia ~/.grok/skills/, resolviendo siempre la version mas reciente instalada.
+# Symlinkea hacia ~/.grok/skills/:
+#  - los skills de proceso de superpowers (instalados para Claude Code),
+#    resolviendo siempre la version mas reciente instalada
+#  - los comandos universales y external-agent-dispatch de este mismo marketplace
 set -eu
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
 
 SUPERPOWERS_BASE="$HOME/.claude/plugins/cache/claude-plugins-official/superpowers"
 GROK_SKILLS_DIR="$HOME/.grok/skills"
@@ -25,31 +30,43 @@ dispatching-parallel-agents
 writing-skills
 "
 
-if [ ! -d "$SUPERPOWERS_BASE" ]; then
-  echo "superpowers no esta instalado en $SUPERPOWERS_BASE, nada que sincronizar" >&2
-  exit 0
-fi
-
-LATEST_VERSION=$(ls "$SUPERPOWERS_BASE" | sort -V | tail -n 1)
-SRC_SKILLS_DIR="$SUPERPOWERS_BASE/$LATEST_VERSION/skills"
-
-if [ ! -d "$SRC_SKILLS_DIR" ]; then
-  echo "no se encontro skills/ en $SRC_SKILLS_DIR" >&2
-  exit 1
-fi
-
 mkdir -p "$GROK_SKILLS_DIR"
 
-for skill in $SKILLS; do
-  src="$SRC_SKILLS_DIR/$skill"
-  dst="$GROK_SKILLS_DIR/$skill"
+if [ -d "$SUPERPOWERS_BASE" ]; then
+  LATEST_VERSION=$(ls "$SUPERPOWERS_BASE" | sort -V | tail -n 1)
+  SRC_SKILLS_DIR="$SUPERPOWERS_BASE/$LATEST_VERSION/skills"
+
+  if [ ! -d "$SRC_SKILLS_DIR" ]; then
+    echo "no se encontro skills/ en $SRC_SKILLS_DIR" >&2
+    exit 1
+  fi
+
+  for skill in $SKILLS; do
+    src="$SRC_SKILLS_DIR/$skill"
+    dst="$GROK_SKILLS_DIR/$skill"
+    if [ ! -d "$src" ]; then
+      echo "aviso: skill '$skill' no existe en superpowers $LATEST_VERSION, se omite" >&2
+      continue
+    fi
+    [ -L "$dst" ] && rm "$dst"
+    ln -s "$src" "$dst"
+    echo "sincronizado: $skill -> $src"
+  done
+  echo "superpowers $LATEST_VERSION sincronizado en $GROK_SKILLS_DIR"
+else
+  echo "superpowers no esta instalado en $SUPERPOWERS_BASE, se omiten sus skills" >&2
+fi
+
+for skill in universal-commands/skills/generate-client universal-commands/skills/blog external-agent-dispatch/skills/external-agent-dispatch; do
+  src="$REPO_ROOT/plugins/$skill"
+  dst="$GROK_SKILLS_DIR/$(basename "$skill")"
   if [ ! -d "$src" ]; then
-    echo "aviso: skill '$skill' no existe en superpowers $LATEST_VERSION, se omite" >&2
+    echo "aviso: '$src' no existe, se omite" >&2
     continue
   fi
   [ -L "$dst" ] && rm "$dst"
   ln -s "$src" "$dst"
-  echo "sincronizado: $skill -> $src"
+  echo "sincronizado: $(basename "$skill") -> $src"
 done
 
-echo "superpowers $LATEST_VERSION sincronizado en $GROK_SKILLS_DIR"
+echo "universal-commands y external-agent-dispatch sincronizados en $GROK_SKILLS_DIR"
