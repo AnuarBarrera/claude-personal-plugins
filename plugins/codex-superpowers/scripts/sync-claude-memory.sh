@@ -54,14 +54,22 @@ BLOCK=$(
 touch "$TARGET_FILE"
 
 if grep -qF "$BEGIN_MARK" "$TARGET_FILE"; then
-  awk -v block="$BLOCK" '
+  export BLOCK
+  if awk '
     BEGIN { skipping = 0 }
-    /<!-- BEGIN claude-memory-sync \(generado, no editar a mano\) -->/ { print block; skipping = 1; next }
+    /<!-- BEGIN claude-memory-sync \(generado, no editar a mano\) -->/ { print ENVIRON["BLOCK"]; skipping = 1; next }
     /<!-- END claude-memory-sync -->/ && skipping { skipping = 0; next }
     skipping { next }
     { print }
-  ' "$TARGET_FILE" > "$TARGET_FILE.tmp"
-  mv "$TARGET_FILE.tmp" "$TARGET_FILE"
+    END { if (skipping) exit 1 }
+  ' "$TARGET_FILE" > "$TARGET_FILE.tmp"; then
+    mv "$TARGET_FILE.tmp" "$TARGET_FILE"
+  else
+    rm -f "$TARGET_FILE.tmp"
+    echo "ERROR: $TARGET_FILE tiene un marcador BEGIN sin END correspondiente (archivo posiblemente corrupto/truncado) — abortando sin modificar el archivo. Revisa manualmente." >&2
+    exit 1
+  fi
+  unset BLOCK
 else
   printf '\n%s\n' "$BLOCK" >> "$TARGET_FILE"
 fi
