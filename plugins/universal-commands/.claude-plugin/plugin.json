@@ -1,0 +1,7 @@
+{
+  "name": "universal-commands",
+  "description": "Comandos personales (generate-client, blog) como skills invocables manualmente, fuente unica para todos los proyectos",
+  "author": {
+    "name": "AnuarBarrera"
+  }
+}
