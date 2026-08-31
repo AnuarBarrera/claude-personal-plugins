@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # agent-quota — verifica si un ejecutor externo tiene cuota disponible ANTES de despachar.
 #
-# Uso: agent-quota [--executor agy|gemini|codex] [--timeout 60]
+# Uso: agent-quota [--executor agy|gemini|codex|claude] [--timeout 60]
 #
 # Método: canary probe — un prompt trivial en modo headless. Costo despreciable,
 # detecta cuota agotada, auth caída y cuelgues (agy devuelve exit 0 incluso en
@@ -12,12 +12,16 @@
 #   NO_QUOTA       (4)  — respuesta con error de cuota/rate limit (429, RESOURCE_EXHAUSTED)
 #   NOT_RESPONDING (5)  — sin respuesta dentro del timeout (colgado o sin cuota)
 #   AUTH_ERROR     (6)  — sesión expirada, requiere login manual
+#   SELF_DISPATCH  (7)  — el executor pedido es el mismo harness que corre este script
 
 set -uo pipefail
 
 EXECUTOR="agy"
 TIMEOUT=60
 AGY_BIN="${AGY_BIN:-$HOME/.local/bin/agy}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib-host.sh
+source "$SCRIPT_DIR/lib-host.sh"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -28,11 +32,17 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "$EXECUTOR" == "claude" && "$(current_host)" == "claude" ]]; then
+  echo "SELF_DISPATCH — ya estás corriendo dentro de Claude Code; despachar a --executor claude no ahorra cuota. Usa agy, gemini o codex." >&2
+  exit 7
+fi
+
 CANARY="Responde únicamente con la palabra: PONG"
 case "$EXECUTOR" in
   agy)    OUT=$(timeout "$TIMEOUT" "$AGY_BIN" --print-timeout "${TIMEOUT}s" -p "$CANARY" 2>&1) ;;
   gemini) OUT=$(timeout "$TIMEOUT" gemini -p "$CANARY" 2>&1) ;;
   codex)  OUT=$(timeout "$TIMEOUT" codex exec "$CANARY" 2>&1) ;;
+  claude) OUT=$(timeout "$TIMEOUT" claude -p "$CANARY" 2>&1) ;;
   *) echo "ERROR: executor desconocido: $EXECUTOR" >&2; exit 5 ;;
 esac
 RC=$?
