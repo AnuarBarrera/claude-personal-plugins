@@ -9,28 +9,30 @@ description: Use when about to dispatch an implementer subagent, run parallel in
 
 Los subagentes consumen la cuota del harness que los despacha. Este servidor tiene CLIs de agentes externos con cuota propia que ejecutan tareas de implementación en modo headless. El harness activo (Claude Code, grok-build, o Codex — el que esté corriendo esta skill) queda como **director y reviewer** (barato); la implementación (cara, muchos turnos) corre en cuota externa, en uno de los otros CLIs instalados.
 
-**Principio:** cuando un flujo pida "dispatch implementer subagent", la tercera opción es despachar a un agente externo con `agent-dispatch`. La coordinación y la revisión NUNCA se delegan: se quedan en esta sesión. `agent-dispatch` nunca despacha al mismo harness que lo está corriendo (ver guard de auto-despacho, exit code 7) — solo a los otros.
+**Principio:** cuando un flujo pida "dispatch implementer subagent", la tercera opción es despachar a un agente externo con `agent-dispatch`. La coordinación y la revisión NUNCA se delegan: se quedan en esta sesión. `agent-dispatch` nunca despacha Claude Code a sí mismo mientras corre dentro de Claude Code (ver guard de auto-despacho, exit code 7). La detección de host hoy solo reconoce Claude Code y grok-build (variables de entorno confirmadas); corriendo desde Codex, `--executor codex` no está bloqueado por el guard — Codex no expone una señal de entorno detectable para eso.
 
 ## When to Use
 
 - Al despachar implementadores en superpowers:subagent-driven-development, superpowers:executing-plans o superpowers:dispatching-parallel-agents
 - 2+ tareas independientes con spec completa (task brief)
-- El usuario menciona cuota, quota, rate limit, o pide "usar antigravity/gemini/codex"
+- El usuario menciona cuota, quota, rate limit, o pide "usar antigravity/gemini/codex/claude"
 
 **When NOT:**
-- Revisión de código, decisiones de arquitectura, tareas que requieren contexto de esta sesión → subagente Claude o inline
+- Revisión de código, decisiones de arquitectura, tareas que requieren contexto de esta sesión → subagente del harness activo o inline
 - Ediciones triviales de 1 archivo → inline (el overhead no paga)
 
 ## Quick Reference
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/scripts/agent-dispatch \
+{SCRIPTS_DIR}/agent-dispatch \
   --brief /ruta/task-brief.md --dir /ruta/workdir \
   --model "Gemini 3.1 Pro (High)" --timeout 30m
 # Ejecutar SIEMPRE con run_in_background; despachos paralelos = workdirs separados (worktrees)
 ```
 
-`agent-dispatch` hace preflight de cuota automático (canary probe, ~10s) antes de despachar; si no hay cuota aborta ANTES de gastar el timeout completo. Para consultar cuota sin despachar: `${CLAUDE_PLUGIN_ROOT}/scripts/agent-quota [--executor agy|gemini|codex]`.
+`{SCRIPTS_DIR}` es la carpeta `scripts/` junto a este SKILL.md: `${CLAUDE_PLUGIN_ROOT}/scripts` en Claude Code, `${GROK_PLUGIN_ROOT}/scripts` en grok-build, o la ruta absoluta donde está instalado este skill en Codex (no hay variable de plugin-root ahí — usa la ruta real del directorio de este skill).
+
+`agent-dispatch` hace preflight de cuota automático (canary probe, ~10s) antes de despachar; si no hay cuota aborta ANTES de gastar el timeout completo. Para consultar cuota sin despachar: `{SCRIPTS_DIR}/agent-quota [--executor agy|gemini|codex|claude]`.
 
 | Exit code | Significado | Acción |
 |---|---|---|

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# agent-dispatch — despacha un task-brief a un agente CLI externo (antigravity/gemini/codex)
-# para ejecutarlo en modo headless sin consumir cuota de Claude Code.
+# agent-dispatch — despacha un task-brief a un agente CLI externo (antigravity/gemini/codex/claude)
+# para ejecutarlo en modo headless sin consumir cuota del harness activo.
 #
 # Uso:
 #   agent-dispatch --brief RUTA/task-brief.md --dir RUTA/workdir \

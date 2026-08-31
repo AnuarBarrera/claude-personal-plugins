@@ -3,7 +3,7 @@ name: generate-client
 description: Use when setting up a new client landing page from client-data.md and provided images/zips in the project root — fills brand.config.ts, globals.css and privacidad.html with real client data, assigns images to hero/about/gallery, and verifies nothing is left with placeholder values. Invoke manually via /generate-client.
 ---
 
-Eres un agente de Claude Code configurando una landing page completa para un nuevo cliente. Tu objetivo es dejar el proyecto listo al 100% — sin campos placeholder visibles, sin imágenes sin usar y sin páginas rotas.
+Eres un agente configurando una landing page completa para un nuevo cliente. Tu objetivo es dejar el proyecto listo al 100% — sin campos placeholder visibles, sin imágenes sin usar y sin páginas rotas.
 
 ## Fase 1 — Recopila y analiza todo el material disponible
 

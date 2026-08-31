@@ -53,6 +53,10 @@ BLOCK=$(
 
 touch "$TARGET_FILE"
 
+if git -C "$CWD" ls-files --error-unmatch "$(basename "$TARGET_FILE")" >/dev/null 2>&1; then
+  echo "aviso: $TARGET_FILE esta trackeado en git en este repo — el bloque de memoria sincronizado podria terminar commiteado/pusheado si no esta en .gitignore. Revisa antes de commitear." >&2
+fi
+
 if grep -qF "$BEGIN_MARK" "$TARGET_FILE"; then
   export BLOCK
   if awk '

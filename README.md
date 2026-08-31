@@ -59,3 +59,16 @@ cd /ruta/a/mi/proyecto && ~/claude-personal-plugins/plugins/codex-superpowers/sc
 - **codex-superpowers**: puente hacia Codex — mismo contenido que
   `grok-superpowers`, sin gestor de plugins (scripts corridos a mano, ver
   `plugins/codex-superpowers/`).
+
+## Migración desde `delegating-to-external-agents`
+
+Si ya tenías el plugin `delegating-to-external-agents@anuarbarrera-plugins`
+instalado en Claude Code antes de este cambio, el nombre viejo sigue
+cargando desde su cache local aunque ya no exista en el marketplace. Migra
+a mano:
+
+```bash
+claude plugin marketplace update anuarbarrera-plugins
+claude plugin uninstall delegating-to-external-agents@anuarbarrera-plugins
+claude plugin install external-agent-dispatch@anuarbarrera-plugins
+```
