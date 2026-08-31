@@ -4,7 +4,7 @@
 #
 # Uso:
 #   agent-dispatch --brief RUTA/task-brief.md --dir RUTA/workdir \
-#                  [--executor agy|gemini|codex] [--model "NOMBRE"] \
+#                  [--executor agy|gemini|codex|claude] [--model "NOMBRE"] \
 #                  [--report RUTA/task-report.md] [--timeout 30m]
 #
 # Contrato:
@@ -13,9 +13,10 @@
 #   - Salida de este script: imprime la ruta del reporte y termina con exit code:
 #       0 = el agente terminó y existe reporte con STATUS
 #       2 = el agente corrió pero no dejó reporte válido (tratar como BLOCKED)
-#       3 = fallo del CLI (rate limit, auth, timeout) → hacer fallback a subagente Claude
-#       4/5/6 = preflight de cuota falló (NO_QUOTA/NOT_RESPONDING/AUTH_ERROR) →
-#               NO se despachó nada; fallback inmediato. Saltar con --no-check.
+#       3 = fallo del CLI (rate limit, auth, timeout) → hacer fallback a otro executor
+#       4/5/6/7 = preflight falló (NO_QUOTA/NOT_RESPONDING/AUTH_ERROR/SELF_DISPATCH) →
+#               NO se despachó nada; fallback inmediato. Saltar con --no-check
+#               (el guard de SELF_DISPATCH se aplica igual con --no-check).
 #
 # Modelos agy disponibles: ejecutar `agy models`. El flag --model acepta el nombre tal cual,
 # ej: "Gemini 3.5 Flash (Medium)", "Gemini 3.1 Pro (High)", "Claude Sonnet 4.6 (Thinking)".
@@ -31,6 +32,8 @@ TIMEOUT="30m"
 CHECK=1
 AGY_BIN="${AGY_BIN:-$HOME/.local/bin/agy}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib-host.sh
+source "$SCRIPT_DIR/lib-host.sh"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -51,6 +54,11 @@ done
 BRIEF="$(realpath "$BRIEF")"
 WORKDIR="$(realpath "$WORKDIR")"
 [[ -n "$REPORT" ]] || REPORT="$WORKDIR/task-report.md"
+
+if [[ "$EXECUTOR" == "claude" && "$(current_host)" == "claude" ]]; then
+  echo "SELF_DISPATCH — ya estás corriendo dentro de Claude Code; despachar a --executor claude no ahorra cuota. Usa agy, gemini o codex." >&2
+  exit 7
+fi
 
 LOG="$REPORT.dispatch.log"
 rm -f "$REPORT"
@@ -87,7 +95,11 @@ case "$EXECUTOR" in
     CMD=(codex exec --dangerously-bypass-approvals-and-sandbox "$PROMPT")
     [[ -n "$MODEL" ]] && CMD=(codex exec --dangerously-bypass-approvals-and-sandbox -m "$MODEL" "$PROMPT")
     ;;
-  *) echo "ERROR: executor desconocido: $EXECUTOR (usa agy|gemini|codex)" >&2; exit 3 ;;
+  claude)
+    CMD=(claude -p "$PROMPT" --permission-mode bypassPermissions)
+    [[ -n "$MODEL" ]] && CMD+=(--model "$MODEL")
+    ;;
+  *) echo "ERROR: executor desconocido: $EXECUTOR (usa agy|gemini|codex|claude)" >&2; exit 3 ;;
 esac
 
 "${CMD[@]}" >"$LOG" 2>&1
