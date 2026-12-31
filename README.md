@@ -72,3 +72,7 @@ claude plugin marketplace update anuarbarrera-plugins
 claude plugin uninstall delegating-to-external-agents@anuarbarrera-plugins
 claude plugin install external-agent-dispatch@anuarbarrera-plugins
 ```
+
+## Licencia
+
+[Apache License 2.0](LICENSE)
